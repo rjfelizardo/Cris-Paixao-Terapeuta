@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { SERVICO } from "../components/Servicos";
+import Orcamento from "../components/Orcamento";
+import { SOBRE, REGISTRO, PLANOS, DEPOIMENTOS } from "../lib/conteudo";
 
 const PASSOS = [
   ["Escolha o dia e o horário", "Veja os horários livres da agenda e reserve o seu."],
@@ -48,6 +50,21 @@ export default function Home() {
         </article>
       </section>
 
+      {PLANOS.length > 0 && (
+        <section className="mx-auto max-w-5xl px-6 pb-12">
+          <h2 className="font-display text-3xl font-semibold">Planos e pacotes</h2>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {PLANOS.map((p) => (
+              <article key={p.nome} className="card flex flex-col gap-2 p-6">
+                <h3 className="font-display text-2xl font-semibold text-plum">{p.nome}</h3>
+                <p className="text-soft">{p.desc}</p>
+                <span className="font-display text-3xl font-semibold">{p.valor}</span>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="bg-lav">
         <div className="mx-auto grid max-w-5xl items-center gap-6 px-6 py-12 md:grid-cols-2">
           <div className="aspect-[4/5] overflow-hidden rounded-2xl md:max-h-[34rem]">
@@ -55,7 +72,7 @@ export default function Home() {
           </div>
           <div className="flex flex-col gap-4">
             <h2 className="font-display text-3xl font-semibold">Quem sou eu</h2>
-            <p className="text-ink/90">[Texto da Cris sobre a trajetória, a formação e a forma como ela atende. Três ou quatro linhas.]</p>
+            <p className="text-ink/90">{SOBRE}</p>
             <p className="font-display text-2xl italic text-plum">Escuta, acolhimento, presença, transformação.</p>
           </div>
         </div>
@@ -77,12 +94,34 @@ export default function Home() {
         <Link href="/agendar" className="btn btn-primary mt-8 md:max-w-xs">Agendar minha sessão</Link>
       </section>
 
+      {DEPOIMENTOS.length > 0 && (
+        <section className="mx-auto max-w-5xl px-6 pb-12">
+          <h2 className="font-display text-3xl font-semibold">Depoimentos</h2>
+          <div className="mt-6 grid gap-4 md:grid-cols-3">
+            {DEPOIMENTOS.map((d) => (
+              <figure key={d.nome + d.texto} className="card flex flex-col gap-3 p-6">
+                <blockquote className="text-ink/90">{d.texto}</blockquote>
+                <figcaption className="font-bold text-plum">{d.nome}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section id="orcamento" className="bg-lav">
+        <div className="mx-auto max-w-xl px-6 py-12">
+          <h2 className="font-display text-3xl font-semibold">Peça um orçamento</h2>
+          <p className="mb-6 mt-1 text-soft">Escreva sua dúvida e continue a conversa pelo WhatsApp.</p>
+          <Orcamento />
+        </div>
+      </section>
+
       <footer className="bg-ink px-6 py-8 text-[#f3ebf9]">
         <div className="mx-auto flex max-w-5xl flex-col items-center gap-5 text-center md:flex-row md:justify-between md:text-left">
           <img src="/logo.png" alt="Cris Paixão Espaço Terapêutico" className="h-24 w-auto rounded-2xl bg-cream px-4 py-2 md:h-28" />
           <div className="flex flex-col items-center gap-1 md:items-start">
             <p className="font-display text-2xl">Trate-se com elegância.</p>
-            <p className="text-sm text-[#cdbbdd]">© Cris Paixão Espaço Terapêutico · [CNPJ ou registro profissional]</p>
+            <p className="text-sm text-[#cdbbdd]">© Cris Paixão Espaço Terapêutico{REGISTRO && ` · ${REGISTRO}`}</p>
           </div>
           <div className="flex gap-3">
             <a href="https://instagram.com/crispaixaoterapeuta" className="flex min-h-11 items-center rounded-full border border-[#bfa8d6] px-5 font-semibold">Instagram</a>

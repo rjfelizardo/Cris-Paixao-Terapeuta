@@ -1,10 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { porExtenso } from "../../lib/agenda";
 
 export default function Pagamento() {
   const [forma, setForma] = useState("pix");
+  const [quando, setQuando] = useState("");
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const dia = q.get("dia") || "";
+    const hora = q.get("hora") || "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dia) && /^\d{2}:\d{2}$/.test(hora) && !isNaN(Date.parse(dia))) {
+      setQuando(`${porExtenso(dia)} · ${hora}`);
+    }
+  }, []);
 
   return (
     <main>
@@ -13,7 +23,7 @@ export default function Pagamento() {
 
         <div className="flex flex-col gap-1 rounded-2xl bg-lav p-4">
           <div className="font-bold">Terapia Holística e Integrativa</div>
-          <div className="text-ink/90">Quarta, 14 de janeiro · 11:00 · online</div>
+          <div className="text-ink/90">{quando || "Escolha o dia e o horário em Agendar"} · online</div>
           <div className="mt-2 flex justify-between font-bold"><span>Total</span><span>R$ 300,00</span></div>
         </div>
 
