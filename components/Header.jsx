@@ -24,20 +24,10 @@ export default function Header() {
   const router = useRouter();
   const path = usePathname();
   const semMenu = path.startsWith("/login");
-  const espaco = path !== "/";
   const [logado, setLogado] = useState(false);
   const [adm, setAdm] = useState(false);
   const [aberto, setAberto] = useState(false);
   const [recolhido, setRecolhido] = useState(false);
-  const [rolou, setRolou] = useState(false);
-
-  // celular: ao rolar, uma faixa no topo impede o botão do menu de cobrir o texto
-  useEffect(() => {
-    const medir = () => setRolou(window.scrollY > 4);
-    medir();
-    window.addEventListener("scroll", medir, { passive: true });
-    return () => window.removeEventListener("scroll", medir);
-  }, [path]);
 
   // o menu fica no layout e não é recriado: relê o login a cada troca de tela
   useEffect(() => {
@@ -152,11 +142,13 @@ export default function Header() {
 
   return (
     <>
-      {/* espaço para o botão do celular não cobrir o conteúdo (a home dispensa: o topo é a própria faixa lilás) */}
-      {espaco && <div className="h-16 md:hidden" aria-hidden="true" />}
-
-      {/* celular: botão + gaveta */}
-      {rolou && <div className="fixed inset-x-0 top-0 z-40 h-[72px] border-b border-lav-line bg-cream md:hidden print:hidden" aria-hidden="true" />}
+      {/* celular: faixa fixa no topo (botão do menu à esquerda, logo à direita) e gaveta */}
+      <div className="h-[72px] md:hidden print:hidden" aria-hidden="true" />
+      <div className="fixed inset-x-0 top-0 z-40 flex h-[72px] items-center justify-end border-b border-lav-line bg-white px-4 md:hidden print:hidden">
+        <Link href="/" aria-label="Início">
+          <img src="/logo.png" alt="Cris Paixão Espaço Terapêutico" className="h-14 w-auto" />
+        </Link>
+      </div>
       <button
         type="button"
         onClick={() => setAberto(true)}
@@ -180,10 +172,7 @@ export default function Header() {
             aria-label="Menu"
             className="absolute left-0 top-0 flex h-full w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto bg-lilac p-5 text-white shadow-xl"
           >
-            <div className="flex items-center justify-between">
-              <Link href="/" onClick={fechar} aria-label="Início">
-                <img src="/logo.png" alt="Cris Paixão Espaço Terapêutico" className="h-12 w-auto rounded-xl bg-cream px-3 py-1.5" />
-              </Link>
+            <div className="flex justify-end">
               <button type="button" onClick={fechar} aria-label="Fechar menu" className="flex h-11 w-11 items-center justify-center rounded-full bg-white/20">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
                   <path d="M6 6l12 12M18 6L6 18" />

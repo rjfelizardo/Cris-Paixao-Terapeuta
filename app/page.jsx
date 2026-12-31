@@ -14,7 +14,7 @@ export default function Home() {
     <main>
 
       <section className="hero-fundo">
-        <div className="mx-auto grid max-w-5xl items-center gap-8 px-6 pb-12 pt-24 md:min-h-[28rem] md:grid-cols-2 md:py-20">
+        <div className="mx-auto grid max-w-5xl items-center gap-8 px-6 pb-12 pt-10 md:min-h-[28rem] md:grid-cols-2 md:py-20">
           <div className="flex flex-col gap-5 text-center md:col-start-2 md:text-left">
             <div className="flex items-center justify-center gap-3 md:justify-start">
               <img src="/logo-cp.png" alt="" className="h-12 w-auto" />
