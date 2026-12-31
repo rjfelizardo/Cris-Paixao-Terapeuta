@@ -190,11 +190,11 @@ export default function Perfil() {
 
             {erro && <p role="alert" className="font-semibold text-[#9b1c1c]">{erro}</p>}
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="submit" className="btn btn-primary">Salvar alterações</button>
-              {salvo && <span role="status" className="font-semibold text-mint-ink">Salvo ✓</span>}
-              <Link href={adm ? "/painel" : "/sessoes"} className="btn text-plum">Voltar</Link>
-              <button type="button" onClick={sair} className="btn ml-auto text-plum">Sair</button>
+            <div className="flex items-center gap-2">
+              <button type="submit" className="btn btn-primary min-w-0 flex-1 whitespace-nowrap !px-3 md:flex-none md:!px-7">{salvo ? "Salvo ✓" : "Salvar"}</button>
+              <Link href={adm ? "/painel" : "/sessoes"} className="btn btn-soft whitespace-nowrap !px-5">Voltar</Link>
+              <button type="button" onClick={sair} className="btn btn-soft whitespace-nowrap !px-5 md:ml-auto">Sair</button>
+              <span role="status" className="sr-only">{salvo ? "Alterações salvas" : ""}</span>
             </div>
           </form>
         )}
