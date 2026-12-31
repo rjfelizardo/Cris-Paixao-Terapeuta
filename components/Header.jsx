@@ -118,8 +118,8 @@ export default function Header() {
         {logado && <PerfilAvatar compact={compact} />}
 
         <nav className="flex flex-col gap-1" aria-label="Menu principal">
-          {SITE.map((it) => <Item key={it.nome} it={it} compact={compact} />)}
-          {logado && <Item it={{ nome: "Minhas sessões", href: "/sessoes", icone: "sessoes" }} compact={compact} />}
+          {SITE.filter((it) => !(adm && it.href === "/agendar")).map((it) => <Item key={it.nome} it={it} compact={compact} />)}
+          {logado && !adm && <Item it={{ nome: "Minhas sessões", href: "/sessoes", icone: "sessoes" }} compact={compact} />}
           {!logado && <Item it={{ nome: "Entrar", href: "/login", icone: "entrar" }} compact={compact} />}
         </nav>
 
