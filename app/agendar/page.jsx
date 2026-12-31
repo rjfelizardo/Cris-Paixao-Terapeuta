@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { proximosDias, semana, numero, porExtenso } from "../../lib/agenda";
+import { proximosDias, semana, numero, porExtenso, HORAS } from "../../lib/agenda";
 import { SERVICO } from "../../components/Servicos";
 
-const HORAS = ["08:00", "09:30", "11:00", "14:00", "15:30", "17:00"]; // sessões de 1h30
 
 function Opcao({ on, onClick, children, className = "" }) {
   return (
