@@ -18,7 +18,6 @@ const PAINEL = [
   { nome: "Contratos", icone: "contratos", soon: true },
   { nome: "Horários e serviços", icone: "horarios", soon: true },
 ];
-const WHATSAPP = "https://wa.me/5571988731566?text=Ol%C3%A1%2C%20Cris!%20Vim%20pelo%20site.";
 
 // Menu lateral: gaveta aberta pelo botão no celular; barra fixa e recolhível (só ícones) no computador.
 export default function Header() {
@@ -54,21 +53,6 @@ export default function Header() {
       document.body.style.overflow = "";
     };
   }, [aberto]);
-
-  // computador: clicar fora da barra recolhe (deixa só os ícones)
-  useEffect(() => {
-    if (recolhido || semMenu) return;
-    function fora(e) {
-      if (!window.matchMedia("(min-width: 768px)").matches) return;
-      if (e.target.closest?.("#barra-lateral")) return;
-      setRecolhido(true);
-      try {
-        localStorage.setItem("cris_menu", "recolhido");
-      } catch {}
-    }
-    document.addEventListener("mousedown", fora);
-    return () => document.removeEventListener("mousedown", fora);
-  }, [recolhido, semMenu]);
 
   function alternar() {
     const novo = !recolhido;
@@ -120,24 +104,11 @@ export default function Header() {
     );
   }
 
-  function Acao({ icone, nome, onClick, href, compact }) {
-    const cls = `flex min-h-11 items-center gap-3 rounded-xl font-semibold text-white hover:bg-white/15 ${compact ? "justify-center" : "px-3.5"}`;
-    const conteudo = (
-      <>
+  function Acao({ icone, nome, onClick, compact }) {
+    return (
+      <button type="button" onClick={onClick} className={`flex min-h-11 w-full items-center gap-3 rounded-xl text-left font-semibold text-white hover:bg-white/15 ${compact ? "justify-center" : "px-3.5"}`} title={compact ? nome : undefined}>
         <Icone nome={icone} />
         {compact ? <span className="sr-only">{nome}</span> : <span>{nome}</span>}
-      </>
-    );
-    if (href) {
-      return (
-        <a href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener" className={cls} title={compact ? nome : undefined}>
-          {conteudo}
-        </a>
-      );
-    }
-    return (
-      <button type="button" onClick={onClick} className={`${cls} w-full text-left`} title={compact ? nome : undefined}>
-        {conteudo}
       </button>
     );
   }
@@ -150,7 +121,6 @@ export default function Header() {
         <nav className="flex flex-col gap-1" aria-label="Menu principal">
           {SITE.map((it) => <Item key={it.nome} it={it} compact={compact} />)}
           {logado && <Item it={{ nome: "Minhas sessões", href: "/sessoes", icone: "sessoes" }} compact={compact} />}
-          {logado && <Item it={{ nome: "Meu perfil", href: "/perfil", icone: "perfil" }} compact={compact} />}
           {!logado && <Item it={{ nome: "Entrar", href: "/login", icone: "entrar" }} compact={compact} />}
         </nav>
 
@@ -161,11 +131,12 @@ export default function Header() {
           </nav>
         )}
 
-        <div className="mt-auto flex flex-col gap-1 border-t border-white/30 pt-3">
-          {logado && <Acao icone="sair" nome="Sair" onClick={sair} compact={compact} />}
-          <Acao icone="instagram" nome="Instagram" href="https://instagram.com/crispaixaoterapeuta" compact={compact} />
-          <Acao icone="whatsapp" nome="WhatsApp" href={WHATSAPP} compact={compact} />
-        </div>
+        {logado && (
+          <div className="sticky -bottom-5 -mb-5 mt-auto flex shrink-0 flex-col gap-1 border-t border-white/30 bg-lilac pb-5 pt-3">
+            <Item it={{ nome: "Meu perfil", href: "/perfil", icone: "perfil" }} compact={compact} />
+            <Acao icone="sair" nome="Sair" onClick={sair} compact={compact} />
+          </div>
+        )}
       </>
     );
   }
