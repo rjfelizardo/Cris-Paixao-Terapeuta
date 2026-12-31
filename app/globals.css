@@ -78,3 +78,8 @@ body {
 @media print {
   body:has(#barra-lateral) { padding-left: 0 !important; }
 }
+
+/* celular: âncoras param abaixo da faixa do menu */
+@media (max-width: 767px) {
+  section[id] { scroll-margin-top: 72px; }
+}

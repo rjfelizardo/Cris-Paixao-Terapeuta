@@ -29,6 +29,15 @@ export default function Header() {
   const [adm, setAdm] = useState(false);
   const [aberto, setAberto] = useState(false);
   const [recolhido, setRecolhido] = useState(false);
+  const [rolou, setRolou] = useState(false);
+
+  // celular: ao rolar, uma faixa no topo impede o botão do menu de cobrir o texto
+  useEffect(() => {
+    const medir = () => setRolou(window.scrollY > 4);
+    medir();
+    window.addEventListener("scroll", medir, { passive: true });
+    return () => window.removeEventListener("scroll", medir);
+  }, [path]);
 
   // o menu fica no layout e não é recriado: relê o login a cada troca de tela
   useEffect(() => {
@@ -147,6 +156,7 @@ export default function Header() {
       {espaco && <div className="h-16 md:hidden" aria-hidden="true" />}
 
       {/* celular: botão + gaveta */}
+      {rolou && <div className="fixed inset-x-0 top-0 z-40 h-[72px] border-b border-lav-line bg-cream md:hidden print:hidden" aria-hidden="true" />}
       <button
         type="button"
         onClick={() => setAberto(true)}
