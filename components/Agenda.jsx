@@ -1,18 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { HORAS, hojeBahia, porExtenso, proximosDias } from "../lib/agenda";
-
-// Provisório: o que for marcado aqui fica só neste aparelho. Na Fase 2 vai para o banco.
-const CHAVE = "cris_marcadas";
-const quando = (s) => `${s.dia} ${s.hora}`;
+import { HORAS, hojeBahia, porExtenso } from "../lib/agenda";
+import { supabase } from "../lib/supabase";
 
 function Linha({ s, comData, aoRemover }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-lav py-3.5">
       <div className="w-16 flex-none text-lg font-bold">{s.hora}</div>
       <div className="min-w-44 flex-1">
-        <div className="font-bold">{s.cliente}{s.exemplo && <span className="ml-2 text-xs font-normal text-soft">exemplo</span>}</div>
+        <div className="font-bold">{s.cliente}</div>
         <div className="text-sm text-soft">{comData ? porExtenso(s.dia) : "Terapia Holística e Integrativa · online"}</div>
       </div>
       {s.pago
@@ -25,47 +22,44 @@ function Linha({ s, comData, aoRemover }) {
 
 export default function Agenda() {
   const [hoje, setHoje] = useState(""); // calculado no aparelho, não no build
-  const [exemplos, setExemplos] = useState([]);
-  const [marcadas, setMarcadas] = useState([]);
+  const [todas, setTodas] = useState([]);
   const [aberto, setAberto] = useState(false);
   const [erro, setErro] = useState("");
+  const [falha, setFalha] = useState("");
+
+  async function carregar() {
+    const { data, error } = await supabase().from("sessoes")
+      .select("id, dia, hora, pago, cliente_nome, perfis(nome, email)")
+      .eq("status", "marcada").gte("dia", hojeBahia()).order("dia").order("hora");
+    if (error) return setFalha("Não foi possível carregar a agenda. Atualize a página.");
+    setFalha("");
+    setTodas(data.map((s) => ({ ...s, cliente: s.cliente_nome || s.perfis?.nome || s.perfis?.email || "Cliente" })));
+  }
 
   useEffect(() => {
     setHoje(hojeBahia());
-    const d = proximosDias();
-    setExemplos([
-      { dia: d[0], hora: "09:30", cliente: "Cliente A", pago: true, exemplo: true },
-      { dia: d[1], hora: "14:00", cliente: "Cliente B", pago: true, exemplo: true },
-      { dia: d[2], hora: "11:00", cliente: "Cliente C", pago: false, exemplo: true },
-    ]);
-    try {
-      const salvas = JSON.parse(localStorage.getItem(CHAVE) || "[]");
-      if (Array.isArray(salvas)) setMarcadas(salvas);
-    } catch {}
+    carregar();
   }, []);
 
-  function guardar(lista) {
-    setMarcadas(lista);
-    try {
-      localStorage.setItem(CHAVE, JSON.stringify(lista));
-    } catch {}
-  }
-
-  const todas = [...exemplos, ...marcadas].sort((a, b) => quando(a).localeCompare(quando(b)));
   const deHoje = todas.filter((s) => s.dia === hoje);
   const proximas = todas.filter((s) => s.dia > hoje);
-  const remover = (s) => (s.exemplo ? undefined : () => window.confirm(`Desmarcar ${s.cliente}?`) && guardar(marcadas.filter((m) => m !== s)));
+  const remover = (s) => async () => {
+    if (!window.confirm(`Desmarcar ${s.cliente}?`)) return;
+    const { error } = await supabase().from("sessoes").update({ status: "cancelada" }).eq("id", s.id);
+    if (error) return setFalha("Não foi possível desmarcar. Tente de novo.");
+    carregar();
+  };
 
-  function marcar(e) {
+  async function marcar(e) {
     e.preventDefault();
-    const form = e.currentTarget;
-    const f = new FormData(form);
-    const nova = { dia: String(f.get("dia")), hora: String(f.get("hora")), cliente: String(f.get("cliente")).trim(), pago: f.get("pago") === "on" };
-    if (!nova.cliente) return setErro("Escreva o nome do cliente.");
-    if (todas.some((s) => quando(s) === quando(nova))) return setErro("Esse dia e horário já estão ocupados.");
-    guardar([...marcadas, nova]);
+    const f = new FormData(e.currentTarget);
+    const nome = String(f.get("cliente")).trim();
+    if (!nome) return setErro("Escreva o nome do cliente.");
+    const { error } = await supabase().from("sessoes").insert({ dia: String(f.get("dia")), hora: String(f.get("hora")), cliente_nome: nome, pago: f.get("pago") === "on" });
+    if (error) return setErro(error.code === "23505" ? "Esse dia e horário já estão ocupados." : "Não foi possível salvar. Tente de novo.");
     setErro("");
     setAberto(false);
+    carregar();
   }
 
   const numeros = [["Sessões hoje", deHoje.length], ["Próximas sessões", proximas.length], ["Aguardando pagamento", todas.filter((s) => s.dia >= hoje && !s.pago).length]];
@@ -103,9 +97,7 @@ export default function Agenda() {
         </form>
       )}
 
-      <p className="rounded-xl bg-sand px-4 py-3 text-sm text-sand-ink">
-        Por enquanto, o que você marcar fica salvo só neste aparelho e o cliente não recebe aviso.
-      </p>
+      {falha && <p role="alert" className="font-semibold text-[#9b1c1c]">{falha}</p>}
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-4">
         {numeros.map(([l, v]) => (
@@ -120,13 +112,13 @@ export default function Agenda() {
         <h2 className="font-display text-2xl font-semibold">Atendimentos de hoje</h2>
         {hoje && <p className="text-soft">{porExtenso(hoje)}</p>}
         {deHoje.length === 0 && <p className="border-t border-lav pt-3.5 text-soft">Nenhum atendimento hoje.</p>}
-        {deHoje.map((s) => <Linha key={quando(s)} s={s} aoRemover={remover(s)} />)}
+        {deHoje.map((s) => <Linha key={s.id} s={s} aoRemover={remover(s)} />)}
       </section>
 
       <section className="card flex flex-col gap-2 p-6">
         <h2 className="font-display text-2xl font-semibold">Próximas sessões</h2>
         {proximas.length === 0 && <p className="border-t border-lav pt-3.5 text-soft">Nenhuma sessão marcada.</p>}
-        {proximas.map((s) => <Linha key={quando(s)} s={s} comData aoRemover={remover(s)} />)}
+        {proximas.map((s) => <Linha key={s.id} s={s} comData aoRemover={remover(s)} />)}
       </section>
     </>
   );

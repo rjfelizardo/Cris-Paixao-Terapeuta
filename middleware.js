@@ -1,26 +1,47 @@
 import { NextResponse } from "next/server";
+import { createServerClient } from "@supabase/ssr";
+import { SUPABASE_URL, SUPABASE_KEY } from "./lib/supabase";
 
-// Proteção provisória: exige o cookie de sessão para entrar nas telas internas.
-// Na Fase 2 isso passa a validar a sessão real (Supabase Auth).
-export function middleware(request) {
-  const logado = request.cookies.get("cris_sessao")?.value === "1";
-  const adm = request.cookies.get("cris_papel")?.value === "adm";
+// Exige sessão real (Supabase Auth) nas telas internas; /painel só para quem é adm no banco.
+export async function middleware(request) {
+  let resposta = NextResponse.next({ request });
+  const supabase = createServerClient(SUPABASE_URL, SUPABASE_KEY, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (lista) => {
+        lista.forEach(({ name, value }) => request.cookies.set(name, value));
+        resposta = NextResponse.next({ request });
+        lista.forEach(({ name, value, options }) => resposta.cookies.set(name, value, options));
+      },
+    },
+  });
+
+  const { data: { user } } = await supabase.auth.getUser();
+  const adm = user ? (await supabase.rpc("sou_adm")).data === true : false;
   const { pathname, search } = request.nextUrl;
 
-  if (pathname.startsWith("/login")) {
-    if (logado) return NextResponse.redirect(new URL("/sessoes", request.url));
-    return NextResponse.next();
+  // cris_sessao e cris_papel servem só para o menu saber o que mostrar
+  function entregar(r) {
+    if (r !== resposta) resposta.cookies.getAll().forEach((c) => r.cookies.set(c));
+    const opcoes = { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 30 };
+    if (user) r.cookies.set("cris_sessao", "1", opcoes);
+    else r.cookies.delete("cris_sessao");
+    if (adm) r.cookies.set("cris_papel", "adm", opcoes);
+    else r.cookies.delete("cris_papel");
+    return r;
   }
+  const ir = (destino) => entregar(NextResponse.redirect(destino));
 
-  if (!logado) {
+  if (pathname.startsWith("/login")) {
+    return user ? ir(new URL(adm ? "/painel" : "/sessoes", request.url)) : entregar(resposta);
+  }
+  if (!user) {
     const url = new URL("/login", request.url);
     url.searchParams.set("next", pathname + search);
-    return NextResponse.redirect(url);
+    return ir(url);
   }
-  if (pathname.startsWith("/painel") && !adm) {
-    return NextResponse.redirect(new URL("/sessoes", request.url));
-  }
-  return NextResponse.next();
+  if (pathname.startsWith("/painel") && !adm) return ir(new URL("/sessoes", request.url));
+  return entregar(resposta);
 }
 
 export const config = {

@@ -4,13 +4,15 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { proximosDias, semana, numero, porExtenso, HORAS } from "../../lib/agenda";
 import { SERVICO } from "../../components/Servicos";
+import { supabase } from "../../lib/supabase";
 
 
-function Opcao({ on, onClick, children, className = "" }) {
+function Opcao({ on, onClick, children, disabled = false, className = "" }) {
   return (
     <button
       type="button"
       aria-pressed={on}
+      disabled={disabled}
       onClick={onClick}
       className={`rounded-2xl border font-bold transition ${on ? "border-plum bg-plum text-white" : "border-lav-line bg-white text-ink hover:bg-lav"} ${className}`}
     >
@@ -22,8 +24,17 @@ function Opcao({ on, onClick, children, className = "" }) {
 export default function Agendar() {
   const [dias, setDias] = useState([]); // calculado no aparelho, não no build
   const [dia, setDia] = useState(0);
-  const [hora, setHora] = useState(0);
-  useEffect(() => setDias(proximosDias()), []);
+  const [hora, setHora] = useState("");
+  const [ocupados, setOcupados] = useState(null);
+  useEffect(() => {
+    const d = proximosDias();
+    setDias(d);
+    supabase()
+      .rpc("horarios_ocupados", { a_partir: d[0] })
+      .then(({ data }) => setOcupados(new Set((data || []).map((o) => `${o.dia} ${o.hora}`))));
+  }, []);
+  const ocupado = (h) => !ocupados || ocupados.has(`${dias[dia]} ${h}`);
+  const escolhida = hora && !ocupado(hora) ? hora : "";
   const s = SERVICO;
 
   return (
@@ -43,7 +54,7 @@ export default function Agendar() {
           <h2 className="eyebrow">1. Dia</h2>
           <div className="grid grid-cols-5 gap-2">
             {dias.map((iso, i) => (
-              <Opcao key={iso} on={dia === i} onClick={() => setDia(i)} className="flex min-h-16 flex-col items-center justify-center">
+              <Opcao key={iso} on={dia === i} onClick={() => { setDia(i); setHora(""); }} className="flex min-h-16 flex-col items-center justify-center">
                 <span className="text-xs font-normal uppercase tracking-wider">{semana(iso)}</span>
                 <span className="text-xl">{numero(iso)}</span>
               </Opcao>
@@ -54,19 +65,21 @@ export default function Agendar() {
         <section className="flex flex-col gap-2">
           <h2 className="eyebrow">2. Horário</h2>
           <div className="grid grid-cols-3 gap-2">
-            {HORAS.map((h, i) => (
-              <Opcao key={h} on={hora === i} onClick={() => setHora(i)} className="min-h-12">{h}</Opcao>
+            {HORAS.map((h) => (
+              <Opcao key={h} on={escolhida === h} onClick={() => setHora(h)} disabled={ocupado(h)} className="min-h-12 disabled:cursor-not-allowed disabled:line-through disabled:opacity-40">{h}</Opcao>
             ))}
           </div>
-          <p className="text-sm text-soft">Horários de Brasília. Depois do pagamento, o link da sessão chega por e-mail e WhatsApp.</p>
+          <p className="text-sm text-soft">Horários de Brasília. Horários riscados já estão ocupados.</p>
         </section>
 
         <div className="card flex flex-col gap-3 p-4">
           <div className="flex items-baseline justify-between">
-            <span className="text-soft">{dias[dia] ? `${porExtenso(dias[dia])} · ${HORAS[hora]}` : ""}</span>
+            <span className="text-soft">{escolhida ? `${porExtenso(dias[dia])} · ${escolhida}` : "Escolha um horário"}</span>
             <span className="font-bold">{s.valor}</span>
           </div>
-          <Link href={dias[dia] ? `/pagamento?dia=${dias[dia]}&hora=${HORAS[hora]}` : "/agendar"} className="btn btn-primary">Continuar para o pagamento</Link>
+          {escolhida
+            ? <Link href={`/pagamento?dia=${dias[dia]}&hora=${escolhida}`} className="btn btn-primary">Continuar</Link>
+            : <button type="button" disabled className="btn btn-primary opacity-50">Continuar</button>}
         </div>
       </div>
     </main>

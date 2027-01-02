@@ -61,10 +61,8 @@ export default function Header() {
     } catch {}
   }
 
-  function sair() {
-    document.cookie = "cris_sessao=; path=/; max-age=0; samesite=lax";
-    document.cookie = "cris_papel=; path=/; max-age=0; samesite=lax";
-    sairPerfil();
+  async function sair() {
+    await sairPerfil();
     setLogado(false);
     setAdm(false);
     setAberto(false);

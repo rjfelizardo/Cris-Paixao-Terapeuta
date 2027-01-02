@@ -1,28 +1,63 @@
 "use client";
 
 import Link from "next/link";
-import { ADMINS, nomeDoEmail } from "../../lib/perfil";
+import { supabase } from "../../lib/supabase";
+import { nomeDoEmail } from "../../lib/perfil";
 import { entrarPerfil } from "../../lib/foto";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+
+function traduzir(error) {
+  const m = error.message || "";
+  if (/invalid login/i.test(m)) return "E-mail ou senha incorretos.";
+  if (/already registered/i.test(m)) return "Esse e-mail já tem conta. Toque em Entrar.";
+  if (/password/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
+  if (/not confirmed/i.test(m)) return "Confirme seu e-mail antes de entrar.";
+  if (/rate limit/i.test(m)) return "Muitas tentativas. Aguarde alguns minutos.";
+  return "Não foi possível continuar. Tente de novo.";
+}
 
 export default function Login() {
   const router = useRouter();
   const [modo, setModo] = useState("entrar");
   const [verSenha, setVerSenha] = useState(false);
   const criando = modo === "criar";
+  const [erro, setErro] = useState("");
+  const [aviso, setAviso] = useState("");
+  const [enviando, setEnviando] = useState(false);
 
-  function enviar(e) {
+  async function enviar(e) {
     e.preventDefault();
-    const email = String(new FormData(e.currentTarget).get("email") || "").trim().toLowerCase();
-    document.cookie = "cris_sessao=1; path=/; max-age=86400; samesite=lax";
-    // Provisório: e-mails de administrador (Fase 2 troca por papel real no banco).
+    const f = new FormData(e.currentTarget);
+    const email = String(f.get("email") || "").trim().toLowerCase();
+    const password = String(f.get("senha") || "");
+    setErro("");
+    setAviso("");
+    setEnviando(true);
+    const db = supabase();
+    const { data, error } = criando
+      ? await db.auth.signUp({
+          email,
+          password,
+          options: { data: { nome: String(f.get("nome") || "").trim(), whatsapp: String(f.get("whatsapp") || "").trim() } },
+        })
+      : await db.auth.signInWithPassword({ email, password });
+    if (error) {
+      setEnviando(false);
+      return setErro(traduzir(error));
+    }
+    if (!data.session) {
+      setEnviando(false);
+      return setAviso("Enviamos um e-mail de confirmação. Confirme e depois entre.");
+    }
+    const { data: perfil } = await db.from("perfis").select("nome, papel").eq("id", data.user.id).single();
     try {
-      entrarPerfil(email, nomeDoEmail(email));
+      entrarPerfil(email, perfil?.nome || nomeDoEmail(email));
     } catch {}
-    const ehAdm = ADMINS.includes(email);
+    const ehAdm = perfil?.papel === "adm";
+    document.cookie = "cris_sessao=1; path=/; max-age=2592000; samesite=lax";
     document.cookie = ehAdm
-      ? "cris_papel=adm; path=/; max-age=86400; samesite=lax"
+      ? "cris_papel=adm; path=/; max-age=2592000; samesite=lax"
       : "cris_papel=; path=/; max-age=0; samesite=lax";
     const next = new URLSearchParams(window.location.search).get("next");
     router.push(next && next.startsWith("/") && !next.startsWith("//") ? next : ehAdm ? "/painel" : "/sessoes");
@@ -66,7 +101,6 @@ export default function Login() {
           <div className="flex flex-col gap-1">
             <div className="flex items-baseline justify-between">
               <label htmlFor="senha" className="text-sm text-ink/90">Senha</label>
-              {!criando && <a href="#" className="flex min-h-11 items-center text-sm font-bold text-plum">Esqueci minha senha</a>}
             </div>
             <div className="relative">
               <input
@@ -97,18 +131,15 @@ export default function Login() {
             </div>
           )}
 
-          <button type="submit" className="btn btn-primary mt-1">{criando ? "Criar conta" : "Entrar"}</button>
+          {erro && <p role="alert" className="font-semibold text-[#9b1c1c]">{erro}</p>}
+          {aviso && <p role="status" className="rounded-xl bg-sand px-4 py-3 text-sm text-sand-ink">{aviso}</p>}
+
+          <button type="submit" disabled={enviando} className="btn btn-primary mt-1 disabled:opacity-60">{enviando ? "Aguarde…" : criando ? "Criar conta" : "Entrar"}</button>
         </form>
-
-        <div className="flex items-center gap-3 text-sm text-soft" aria-hidden="true">
-          <span className="h-px flex-1 bg-lav-line" />ou<span className="h-px flex-1 bg-lav-line" />
-        </div>
-
-        <button type="button" className="btn btn-soft">Receber link de acesso por e-mail</button>
 
         <p className="text-center text-soft">
           {criando ? "Já tem conta?" : "Ainda não tem conta?"}{" "}
-          <button type="button" onClick={() => setModo(criando ? "entrar" : "criar")} className="min-h-11 font-bold text-plum underline">
+          <button type="button" onClick={() => { setModo(criando ? "entrar" : "criar"); setErro(""); setAviso(""); }} className="min-h-11 font-bold text-plum underline">
             {criando ? "Entrar" : "Criar conta"}
           </button>
         </p>

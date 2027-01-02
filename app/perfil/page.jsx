@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { supabase } from "../../lib/supabase";
 import { lerPerfil, prepararFoto, salvarPerfil, sairPerfil } from "../../lib/foto";
 
 const PADRAO = { email: true, whatsapp: true, financeiro: true, novidades: false, antecedencia: "1d", novoAgendamento: true };
@@ -50,6 +51,15 @@ export default function Perfil() {
     setNotif({ ...PADRAO, ...(p.notif || {}) });
     setAdm(document.cookie.split("; ").includes("cris_papel=adm"));
     setPronto(true);
+    const db = supabase();
+    db.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return;
+      const { data } = await db.from("perfis").select("email, nome, whatsapp").eq("id", user.id).single();
+      if (!data) return;
+      setEmail(data.email);
+      setNome(data.nome);
+      setTelefone(data.whatsapp);
+    });
   }, []);
 
   async function escolherFoto(e) {
@@ -80,13 +90,18 @@ export default function Perfil() {
     return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
   }
 
-  function salvar(e) {
+  async function salvar(e) {
     e.preventDefault();
     const limpo = nome.trim();
     if (!limpo) {
       setErro("Escreva seu nome.");
       return;
     }
+    const db = supabase();
+    const { data: { user } } = await db.auth.getUser();
+    if (!user) return setErro("Saia e entre de novo para salvar o perfil.");
+    const { error } = await db.from("perfis").update({ nome: limpo, whatsapp: telefone }).eq("id", user.id);
+    if (error) return setErro("Não foi possível salvar. Tente de novo.");
     try {
       salvarPerfil({ nome: limpo, telefone, notif });
       setNome(limpo);
@@ -98,10 +113,8 @@ export default function Perfil() {
     }
   }
 
-  function sair() {
-    document.cookie = "cris_sessao=; path=/; max-age=0; samesite=lax";
-    document.cookie = "cris_papel=; path=/; max-age=0; samesite=lax";
-    sairPerfil();
+  async function sair() {
+    await sairPerfil();
     router.push("/");
     router.refresh();
   }
@@ -182,9 +195,7 @@ export default function Perfil() {
 
             <section className="card flex flex-col gap-3 p-6" aria-labelledby="t-seg">
               <h2 id="t-seg" className="font-display text-xl font-semibold">Segurança</h2>
-              <p className="text-sm text-soft">
-                A troca de senha fica disponível quando o login real for ativado. Até lá, o acesso é provisório.
-              </p>
+              <p className="text-sm text-soft">A troca de senha pelo app estará disponível em breve.</p>
               <button type="button" disabled className="btn btn-soft self-start opacity-60">Alterar senha</button>
             </section>
 
