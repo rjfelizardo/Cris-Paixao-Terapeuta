@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { supabase } from "../lib/supabase";
 
-// Taxas do Mercado Pago usadas na estimativa (conferir com a conta real da Cris).
-const TAXA = { Pix: 0.0099, Cartão: 0.0498 };
+const VALOR = 300; // valor da sessão
 
 const PERIODOS = [
   { id: "mes", label: "Este mês" },
@@ -16,13 +16,11 @@ const STATUS = [
   { id: "todos", label: "Todos" },
   { id: "pago", label: "Pagos" },
   { id: "pendente", label: "Pendentes" },
-  { id: "reembolsado", label: "Reembolsados" },
 ];
 
 const RELATORIOS = [
-  { id: "extrato", titulo: "Extrato de pagamentos", desc: "Cada pagamento com valor, taxa e líquido." },
-  { id: "mensal", titulo: "Resumo por mês", desc: "Sessões, valor bruto, taxas e líquido por mês." },
-  { id: "forma", titulo: "Por forma de pagamento", desc: "Quanto entrou em Pix e em cartão, com as taxas." },
+  { id: "extrato", titulo: "Extrato de pagamentos", desc: "Cada sessão com valor e situação." },
+  { id: "mensal", titulo: "Resumo por mês", desc: "Sessões pagas e valor recebido por mês." },
 ];
 
 const brl = (n) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -31,66 +29,36 @@ const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate(
 const dmy = (s) => `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}`;
 const mesRot = (k) => new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, 1).toLocaleDateString("pt-BR", { month: "short", year: "2-digit" }).replace(".", "");
 
-function inicioDoPeriodo(id) {
+function limites(id) {
   const h = new Date();
-  if (id === "mes") return iso(new Date(h.getFullYear(), h.getMonth(), 1));
-  if (id === "ano") return `${h.getFullYear()}-01-01`;
-  if (id === "90") return iso(new Date(h.getTime() - 90 * 86400000));
-  return "";
+  if (id === "mes") return [iso(new Date(h.getFullYear(), h.getMonth(), 1)), iso(new Date(h.getFullYear(), h.getMonth() + 1, 0))];
+  if (id === "ano") return [`${h.getFullYear()}-01-01`, `${h.getFullYear()}-12-31`];
+  if (id === "90") return [iso(new Date(h.getTime() - 90 * 86400000)), ""];
+  return ["", ""];
 }
-
-// Dados de exemplo para a tela. No sistema real, vêm dos pagamentos confirmados pelo Mercado Pago.
-function gerarExemplo() {
-  const valor = 300; // valor da sessão
-  const lista = [];
-  for (let i = 0; i < 26; i++) {
-    const d = new Date(Date.now() - (i * 6 + (i % 3)) * 86400000);
-    const forma = i % 3 === 0 ? "Cartão" : "Pix";
-    const status = i === 1 ? "pendente" : i === 11 ? "reembolsado" : "pago";
-    lista.push({ id: i, data: iso(d), cliente: `Cliente ${pad((i % 9) + 1)}`, forma, valor, status });
-  }
-  return lista;
-}
-
-const taxaDe = (p) => (p.status === "pago" ? Math.round(p.valor * TAXA[p.forma] * 100) / 100 : 0);
 
 function montarRelatorio(id, lista) {
-  const pagos = lista.filter((p) => p.status === "pago");
   if (id === "extrato") {
     return {
       nome: "extrato-de-pagamentos",
-      head: ["Data", "Cliente", "Forma", "Valor bruto", "Taxa", "Valor líquido", "Situação"],
-      rows: lista.map((p) => [dmy(p.data), p.cliente, p.forma, p.valor, taxaDe(p), p.status === "pago" ? p.valor - taxaDe(p) : 0, p.status[0].toUpperCase() + p.status.slice(1)]),
-      moeda: [3, 4, 5],
+      head: ["Data da sessão", "Cliente", "Valor", "Situação"],
+      rows: lista.map((p) => [dmy(p.data), p.cliente, p.valor, p.status === "pago" ? "Pago" : "Pendente"]),
+      moeda: [2],
     };
   }
-  const agrupar = (chave) => {
-    const m = new Map();
-    for (const p of pagos) {
-      const k = chave(p);
-      const a = m.get(k) ?? { qtd: 0, bruto: 0, taxa: 0 };
-      a.qtd += 1;
-      a.bruto += p.valor;
-      a.taxa += taxaDe(p);
-      m.set(k, a);
-    }
-    return [...m.entries()];
-  };
-  if (id === "mensal") {
-    const linhas = agrupar((p) => p.data.slice(0, 7)).sort((a, b) => a[0].localeCompare(b[0]));
-    return {
-      nome: "resumo-por-mes",
-      head: ["Mês", "Sessões pagas", "Valor bruto", "Taxas", "Valor líquido"],
-      rows: linhas.map(([k, a]) => [mesRot(k), a.qtd, a.bruto, a.taxa, a.bruto - a.taxa]),
-      moeda: [2, 3, 4],
-    };
+  const meses = new Map();
+  for (const p of lista.filter((p) => p.status === "pago")) {
+    const k = p.data.slice(0, 7);
+    const a = meses.get(k) ?? { qtd: 0, valor: 0 };
+    a.qtd += 1;
+    a.valor += p.valor;
+    meses.set(k, a);
   }
-  const linhas = agrupar((p) => p.forma).sort((a, b) => b[1].bruto - a[1].bruto);
   return {
-    nome: "por-forma-de-pagamento",
-    head: ["Forma de pagamento", "Sessões pagas", "Valor bruto", "Taxas", "Valor líquido"],
-    rows: linhas.map(([k, a]) => [k, a.qtd, a.bruto, a.taxa, a.bruto - a.taxa]),
-    moeda: [2, 3, 4],
+    nome: "resumo-por-mes",
+    head: ["Mês", "Sessões pagas", "Valor recebido"],
+    rows: [...meses.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([k, a]) => [mesRot(k), a.qtd, a.valor]),
+    moeda: [2],
   };
 }
 
@@ -133,8 +101,8 @@ function Tile({ rotulo, valor, sub, tom }) {
 }
 
 function Selo({ status }) {
-  const estilo = status === "pago" ? "bg-mint text-mint-ink" : status === "pendente" ? "bg-sand text-sand-ink" : "bg-lav text-ink";
-  const rotulo = status === "pago" ? "Pago" : status === "pendente" ? "Pendente" : "Reembolsado";
+  const estilo = status === "pago" ? "bg-mint text-mint-ink" : "bg-sand text-sand-ink";
+  const rotulo = status === "pago" ? "Pago" : "Pendente";
   return <span className={`rounded-full px-3 py-0.5 text-sm font-bold ${estilo}`}>{rotulo}</span>;
 }
 
@@ -144,19 +112,41 @@ export default function Financeiro() {
   const [status, setStatus] = useState("todos");
   const [relId, setRelId] = useState("extrato");
 
-  useEffect(() => setTodos(gerarExemplo()), []);
+  const [falha, setFalha] = useState("");
+
+  async function carregar() {
+    const { data, error } = await supabase().from("sessoes").select("id, dia, status, pago, cliente_nome, perfis(nome, email)");
+    if (error) return setFalha("Não foi possível carregar o financeiro. Atualize a página.");
+    setFalha("");
+    // sessões marcadas, mais as canceladas que já tinham sido pagas
+    setTodos(data.filter((s) => s.status === "marcada" || s.pago).map((s) => ({
+      id: s.id,
+      data: s.dia,
+      cliente: s.cliente_nome || s.perfis?.nome || s.perfis?.email || "Cliente",
+      valor: VALOR,
+      status: s.pago ? "pago" : "pendente",
+    })));
+  }
+
+  useEffect(() => { carregar(); }, []);
+
+  async function receber(p) {
+    if (!window.confirm(`Marcar como pago: ${p.cliente}, ${dmy(p.data)}?`)) return;
+    const { error } = await supabase().from("sessoes").update({ pago: true }).eq("id", p.id);
+    if (error) return setFalha("Não foi possível marcar como pago. Tente de novo.");
+    carregar();
+  }
 
   const lista = useMemo(() => {
-    const ini = inicioDoPeriodo(periodo);
-    return todos.filter((p) => !ini || p.data >= ini).sort((a, b) => b.data.localeCompare(a.data));
+    const [ini, fim] = limites(periodo);
+    return todos.filter((p) => (!ini || p.data >= ini) && (!fim || p.data <= fim)).sort((a, b) => b.data.localeCompare(a.data));
   }, [todos, periodo]);
 
   const resumo = useMemo(() => {
     const pagos = lista.filter((p) => p.status === "pago");
     const bruto = pagos.reduce((s, p) => s + p.valor, 0);
-    const taxas = pagos.reduce((s, p) => s + taxaDe(p), 0);
     const pendente = lista.filter((p) => p.status === "pendente").reduce((s, p) => s + p.valor, 0);
-    return { bruto, taxas, liquido: bruto - taxas, pendente, qtd: pagos.length, ticket: pagos.length ? bruto / pagos.length : 0 };
+    return { bruto, pendente, qtd: pagos.length };
   }, [lista]);
 
   const meses = useMemo(() => {
@@ -182,13 +172,11 @@ export default function Financeiro() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-4xl font-semibold leading-tight">Financeiro</h1>
-          <p className="text-soft">Pagamentos, taxas e relatórios dos seus atendimentos.</p>
+          <p className="text-soft">Pagamentos e relatórios dos seus atendimentos.</p>
         </div>
       </div>
 
-      <div className="rounded-xl bg-sand px-4 py-3 text-sm text-sand-ink print:hidden">
-        Dados de exemplo. No sistema real, aparecem aqui os pagamentos confirmados pelo Mercado Pago. As taxas são uma estimativa (Pix {String(TAXA.Pix * 100).replace(".", ",")}%, cartão {String(TAXA.Cartão * 100).replace(".", ",")}%).
-      </div>
+      {falha && <p role="alert" className="font-semibold text-[#9b1c1c]">{falha}</p>}
 
       <div className="flex flex-wrap gap-2 print:hidden" role="group" aria-label="Período">
         {PERIODOS.map((p) => (
@@ -197,10 +185,8 @@ export default function Financeiro() {
       </div>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] gap-4">
-        <Tile rotulo="Recebido (bruto)" valor={brl(resumo.bruto)} sub={`${resumo.qtd} ${resumo.qtd === 1 ? "sessão paga" : "sessões pagas"}`} tom="ok" />
-        <Tile rotulo="Líquido, após taxas" valor={brl(resumo.liquido)} sub={`taxas: ${brl(resumo.taxas)}`} />
-        <Tile rotulo="A receber" valor={brl(resumo.pendente)} sub="pagamentos pendentes" />
-        <Tile rotulo="Valor médio por sessão" valor={brl(resumo.ticket)} />
+        <Tile rotulo="Recebido" valor={brl(resumo.bruto)} sub={`${resumo.qtd} ${resumo.qtd === 1 ? "sessão paga" : "sessões pagas"}`} tom="ok" />
+        <Tile rotulo="A receber" valor={brl(resumo.pendente)} sub="sessões ainda não pagas" />
       </div>
 
       <section className="card p-6">
@@ -229,7 +215,7 @@ export default function Financeiro() {
           <table className="w-full min-w-140 border-collapse text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wider text-soft">
-                {["Data", "Cliente", "Forma", "Valor", "Situação"].map((h) => (
+                {["Data", "Cliente", "Valor", "Situação"].map((h) => (
                   <th key={h} className="border-b border-lav px-3 py-2 font-bold">{h}</th>
                 ))}
               </tr>
@@ -239,13 +225,15 @@ export default function Financeiro() {
                 <tr key={p.id} className="border-b border-lav last:border-0">
                   <td className="px-3 py-3">{dmy(p.data)}</td>
                   <td className="px-3 py-3 font-bold">{p.cliente}</td>
-                  <td className="px-3 py-3">{p.forma}</td>
                   <td className="px-3 py-3 font-bold">{brl(p.valor)}</td>
-                  <td className="px-3 py-3"><Selo status={p.status} /></td>
+                  <td className="px-3 py-3">
+                    <Selo status={p.status} />
+                    {p.status === "pendente" && <button type="button" onClick={() => receber(p)} className="ml-2 min-h-11 whitespace-nowrap font-bold text-plum">Marcar pago</button>}
+                  </td>
                 </tr>
               ))}
               {visiveis.length === 0 && (
-                <tr><td colSpan={5} className="px-3 py-6 text-soft">Nenhum pagamento neste período.</td></tr>
+                <tr><td colSpan={4} className="px-3 py-6 text-soft">Nenhum pagamento neste período.</td></tr>
               )}
             </tbody>
           </table>
