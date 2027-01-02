@@ -101,6 +101,7 @@ export default function Login() {
           <div className="flex flex-col gap-1">
             <div className="flex items-baseline justify-between">
               <label htmlFor="senha" className="text-sm text-ink/90">Senha</label>
+              {!criando && <Link href="/esqueci-senha" className="text-sm font-bold text-plum underline">Esqueci minha senha</Link>}
             </div>
             <div className="relative">
               <input
