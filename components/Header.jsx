@@ -14,7 +14,7 @@ const SITE = [
 const PAINEL = [
   { nome: "Agenda", href: "/painel", icone: "agenda" },
   { nome: "Financeiro", href: "/painel/financeiro", icone: "financeiro" },
-  { nome: "Clientes", icone: "clientes", soon: true },
+  { nome: "Clientes", href: "/painel/clientes", icone: "clientes" },
   { nome: "Contratos", icone: "contratos", soon: true },
   { nome: "Horários e serviços", href: "/painel/horarios", icone: "horarios" },
 ];

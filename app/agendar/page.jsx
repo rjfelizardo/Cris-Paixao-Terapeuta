@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { proximosDias, semana, numero, porExtenso, brl } from "../../lib/agenda";
 import { lerConfig } from "../../lib/config";
 import { SERVICO } from "../../components/Servicos";
@@ -43,13 +44,25 @@ export default function Agendar() {
       .catch(() => setFalha(true));
   }, []);
   const valor = config ? brl(config.valor) : "…";
+
+  const router = useRouter();
+  const [remarcar, setRemarcar] = useState("");
+  const [erroRemarcar, setErroRemarcar] = useState("");
+  useEffect(() => setRemarcar(new URLSearchParams(window.location.search).get("remarcar") || ""), []);
+
+  async function confirmarRemarcacao() {
+    setErroRemarcar("");
+    const { error } = await supabase().rpc("remarcar_sessao", { a_id: remarcar, a_dia: dias[dia], a_hora: escolhida });
+    if (error) return setErroRemarcar("Não foi possível remarcar para esse horário. A mudança precisa de 24h de antecedência.");
+    router.push("/sessoes");
+  }
   const ocupado = (h) => !ocupados || ocupados.has(`${dias[dia]} ${h}`);
   const escolhida = hora && !ocupado(hora) ? hora : "";
 
   return (
     <main>
       <div className="mx-auto flex max-w-xl flex-col gap-6 px-5 pb-12 pt-4">
-        <h1 className="font-display text-3xl font-semibold">Agendar sessão</h1>
+        <h1 className="font-display text-3xl font-semibold">{remarcar ? "Remarcar sessão" : "Agendar sessão"}</h1>
 
         <section className="flex items-center justify-between gap-3 rounded-2xl bg-lav p-4">
           <span>
@@ -88,7 +101,10 @@ export default function Agendar() {
             <span className="text-soft">{escolhida ? `${porExtenso(dias[dia])} · ${escolhida}` : "Escolha um horário"}</span>
             <span className="font-bold">{valor}</span>
           </div>
-          {escolhida
+          {erroRemarcar && <p role="alert" className="font-semibold text-[#9b1c1c]">{erroRemarcar}</p>}
+          {escolhida && remarcar
+            ? <button type="button" onClick={confirmarRemarcacao} className="btn btn-primary">Confirmar novo horário</button>
+            : escolhida
             ? <Link href={`/pagamento?dia=${dias[dia]}&hora=${escolhida}`} className="btn btn-primary">Continuar</Link>
             : <button type="button" disabled className="btn btn-primary opacity-50">Continuar</button>}
         </div>

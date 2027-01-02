@@ -126,7 +126,7 @@ export default function Login() {
             <div className="flex items-start gap-3">
               <input id="termos" type="checkbox" required className="mt-1 h-6 w-6 flex-none accent-plum" />
               <label htmlFor="termos" className="text-[0.95rem] text-ink/90">
-                Li e aceito os <a href="#" className="font-bold text-plum underline">termos de uso</a> e a <a href="#" className="font-bold text-plum underline">política de privacidade</a>.
+                Li e aceito os <a href="/termos" target="_blank" className="font-bold text-plum underline">termos de uso</a> e a <a href="/privacidade" target="_blank" className="font-bold text-plum underline">política de privacidade</a>.
               </label>
             </div>
           )}
@@ -146,6 +146,7 @@ export default function Login() {
       </div>
 
       <Link href="/" className="mt-6 flex min-h-11 items-center font-bold text-plum">Voltar ao site</Link>
+      <p className="text-sm text-soft"><Link href="/termos" className="underline">Termos de uso</Link> · <Link href="/privacidade" className="underline">Privacidade</Link></p>
     </main>
   );
 }

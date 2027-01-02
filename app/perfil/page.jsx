@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
+import TrocarSenha from "../../components/TrocarSenha";
 import { lerPerfil, prepararFoto, salvarPerfil, sairPerfil } from "../../lib/foto";
 
 const PADRAO = { email: true, whatsapp: true, financeiro: true, novidades: false, antecedencia: "1d", novoAgendamento: true };
@@ -131,6 +132,7 @@ export default function Perfil() {
         </div>
 
         {!pronto ? null : (
+          <>
           <form onSubmit={salvar} className="flex flex-col gap-6">
             <section className="card flex flex-col gap-5 p-6" aria-labelledby="t-dados">
               <h2 id="t-dados" className="font-display text-xl font-semibold">Foto e dados</h2>
@@ -193,12 +195,6 @@ export default function Perfil() {
               </div>
             </section>
 
-            <section className="card flex flex-col gap-3 p-6" aria-labelledby="t-seg">
-              <h2 id="t-seg" className="font-display text-xl font-semibold">Segurança</h2>
-              <p className="text-sm text-soft">A troca de senha pelo app estará disponível em breve.</p>
-              <button type="button" disabled className="btn btn-soft self-start opacity-60">Alterar senha</button>
-            </section>
-
             {erro && <p role="alert" className="font-semibold text-[#9b1c1c]">{erro}</p>}
 
             <div className="flex items-center gap-2">
@@ -208,6 +204,8 @@ export default function Perfil() {
               <span role="status" className="sr-only">{salvo ? "Alterações salvas" : ""}</span>
             </div>
           </form>
+          <TrocarSenha email={email} />
+          </>
         )}
       </main>
     </div>
