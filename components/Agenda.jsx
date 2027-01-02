@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { HORAS, hojeBahia, porExtenso } from "../lib/agenda";
+import { hojeBahia, porExtenso } from "../lib/agenda";
+import { useConfig } from "../lib/config";
 import { supabase } from "../lib/supabase";
 
 function Linha({ s, comData, aoRemover, aoLink }) {
@@ -22,6 +23,7 @@ function Linha({ s, comData, aoRemover, aoLink }) {
 }
 
 export default function Agenda() {
+  const config = useConfig();
   const [hoje, setHoje] = useState(""); // calculado no aparelho, não no build
   const [todas, setTodas] = useState([]);
   const [aberto, setAberto] = useState(false);
@@ -97,7 +99,7 @@ export default function Agenda() {
             <div className="flex min-w-0 flex-col gap-1">
               <label htmlFor="m-hora" className="text-sm font-semibold">Horário</label>
               <select id="m-hora" name="hora" className="input">
-                {HORAS.map((h) => <option key={h}>{h}</option>)}
+                {(config?.horas || []).map((h) => <option key={h}>{h}</option>)}
               </select>
             </div>
           </div>

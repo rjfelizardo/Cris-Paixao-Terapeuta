@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { HORAS, porExtenso } from "../../lib/agenda";
+import { porExtenso, brl } from "../../lib/agenda";
+import { useConfig } from "../../lib/config";
 import { supabase } from "../../lib/supabase";
 
 // Confirmação da reserva. O pagamento on-line (Mercado Pago) entra na Fase 3.
 export default function Pagamento() {
   const router = useRouter();
   const [escolha, setEscolha] = useState(null);
+  const config = useConfig();
   const [erro, setErro] = useState("");
   const [enviando, setEnviando] = useState(false);
 
@@ -17,7 +19,7 @@ export default function Pagamento() {
     const q = new URLSearchParams(window.location.search);
     const dia = q.get("dia") || "";
     const hora = q.get("hora") || "";
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dia) && HORAS.includes(hora) && !isNaN(Date.parse(dia))) setEscolha({ dia, hora });
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dia) && /^\d{2}:\d{2}$/.test(hora) && !isNaN(Date.parse(dia))) setEscolha({ dia, hora });
   }, []);
 
   async function reservar() {
@@ -43,7 +45,7 @@ export default function Pagamento() {
         <div className="flex flex-col gap-1 rounded-2xl bg-lav p-4">
           <div className="font-bold">Terapia Holística e Integrativa</div>
           <div className="text-ink/90">{escolha ? `${porExtenso(escolha.dia)} · ${escolha.hora} · online` : "Escolha o dia e o horário em Agendar"}</div>
-          <div className="mt-2 flex justify-between font-bold"><span>Total</span><span>R$ 300,00</span></div>
+          <div className="mt-2 flex justify-between font-bold"><span>Total</span><span>{config ? brl(config.valor) : "…"}</span></div>
         </div>
 
         <p className="rounded-xl bg-sand px-4 py-3 text-sm text-sand-ink">

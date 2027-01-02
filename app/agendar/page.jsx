@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { proximosDias, semana, numero, porExtenso, HORAS } from "../../lib/agenda";
+import { proximosDias, semana, numero, porExtenso, brl } from "../../lib/agenda";
+import { lerConfig } from "../../lib/config";
 import { SERVICO } from "../../components/Servicos";
 import { supabase } from "../../lib/supabase";
 
@@ -26,16 +27,24 @@ export default function Agendar() {
   const [dia, setDia] = useState(0);
   const [hora, setHora] = useState("");
   const [ocupados, setOcupados] = useState(null);
+  const [config, setConfig] = useState(null);
+  const [falha, setFalha] = useState(false);
   useEffect(() => {
-    const d = proximosDias();
-    setDias(d);
-    supabase()
-      .rpc("horarios_ocupados", { a_partir: d[0] })
-      .then(({ data }) => setOcupados(new Set((data || []).map((o) => `${o.dia} ${o.hora}`))));
+    lerConfig()
+      .then(async (c) => {
+        const d = proximosDias(c);
+        setConfig(c);
+        setDias(d);
+        if (!d.length) return;
+        const { data, error } = await supabase().rpc("horarios_ocupados", { a_partir: d[0] });
+        if (error) return setFalha(true);
+        setOcupados(new Set(data.map((o) => `${o.dia} ${o.hora}`)));
+      })
+      .catch(() => setFalha(true));
   }, []);
+  const valor = config ? brl(config.valor) : "…";
   const ocupado = (h) => !ocupados || ocupados.has(`${dias[dia]} ${h}`);
   const escolhida = hora && !ocupado(hora) ? hora : "";
-  const s = SERVICO;
 
   return (
     <main>
@@ -47,7 +56,7 @@ export default function Agendar() {
             <span className="block font-bold">{SERVICO.nome}</span>
             <span className="text-sm text-soft">{SERVICO.duracao} · online</span>
           </span>
-          <span className="font-bold">{SERVICO.valor}</span>
+          <span className="font-bold">{valor}</span>
         </section>
 
         <section className="flex flex-col gap-2">
@@ -65,17 +74,19 @@ export default function Agendar() {
         <section className="flex flex-col gap-2">
           <h2 className="eyebrow">2. Horário</h2>
           <div className="grid grid-cols-3 gap-2">
-            {HORAS.map((h) => (
+            {(config?.horas || []).map((h) => (
               <Opcao key={h} on={escolhida === h} onClick={() => setHora(h)} disabled={ocupado(h)} className="min-h-12 disabled:cursor-not-allowed disabled:line-through disabled:opacity-40">{h}</Opcao>
             ))}
           </div>
           <p className="text-sm text-soft">Horários de Brasília. Horários riscados já estão ocupados.</p>
+          {falha && <p role="alert" className="font-semibold text-[#9b1c1c]">Não foi possível carregar a agenda. Atualize a página.</p>}
+          {config && !dias.length && <p className="text-soft">Não há datas disponíveis no momento.</p>}
         </section>
 
         <div className="card flex flex-col gap-3 p-4">
           <div className="flex items-baseline justify-between">
             <span className="text-soft">{escolhida ? `${porExtenso(dias[dia])} · ${escolhida}` : "Escolha um horário"}</span>
-            <span className="font-bold">{s.valor}</span>
+            <span className="font-bold">{valor}</span>
           </div>
           {escolhida
             ? <Link href={`/pagamento?dia=${dias[dia]}&hora=${escolhida}`} className="btn btn-primary">Continuar</Link>

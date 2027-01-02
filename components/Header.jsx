@@ -16,7 +16,7 @@ const PAINEL = [
   { nome: "Financeiro", href: "/painel/financeiro", icone: "financeiro" },
   { nome: "Clientes", icone: "clientes", soon: true },
   { nome: "Contratos", icone: "contratos", soon: true },
-  { nome: "Horários e serviços", icone: "horarios", soon: true },
+  { nome: "Horários e serviços", href: "/painel/horarios", icone: "horarios" },
 ];
 
 // Menu lateral: gaveta aberta pelo botão no celular; barra fixa e recolhível (só ícones) no computador.

@@ -3,8 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 
-const VALOR = 300; // valor da sessão
-
 const PERIODOS = [
   { id: "mes", label: "Este mês" },
   { id: "90", label: "Últimos 90 dias" },
@@ -115,7 +113,7 @@ export default function Financeiro() {
   const [falha, setFalha] = useState("");
 
   async function carregar() {
-    const { data, error } = await supabase().from("sessoes").select("id, dia, status, pago, cliente_nome, perfis(nome, email)");
+    const { data, error } = await supabase().from("sessoes").select("id, dia, status, pago, valor, cliente_nome, perfis(nome, email)");
     if (error) return setFalha("Não foi possível carregar o financeiro. Atualize a página.");
     setFalha("");
     // sessões marcadas, mais as canceladas que já tinham sido pagas
@@ -123,7 +121,7 @@ export default function Financeiro() {
       id: s.id,
       data: s.dia,
       cliente: s.cliente_nome || s.perfis?.nome || s.perfis?.email || "Cliente",
-      valor: VALOR,
+      valor: Number(s.valor),
       status: s.pago ? "pago" : "pendente",
     })));
   }

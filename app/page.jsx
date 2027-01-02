@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SERVICO } from "../components/Servicos";
+import Valor from "../components/Valor";
 import Orcamento from "../components/Orcamento";
 import { SOBRE, REGISTRO, PLANOS, DEPOIMENTOS } from "../lib/conteudo";
 
@@ -44,7 +45,7 @@ export default function Home() {
             <p className="text-soft">{SERVICO.duracao} · online</p>
           </div>
           <div className="flex flex-col gap-3 md:items-end">
-            <span className="font-display text-3xl font-semibold">{SERVICO.valor}</span>
+            <span className="font-display text-3xl font-semibold"><Valor /></span>
             <Link href="/agendar" className="btn btn-primary whitespace-nowrap">Agendar minha sessão</Link>
           </div>
         </article>
