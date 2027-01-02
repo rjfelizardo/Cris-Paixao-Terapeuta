@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { HORAS, hojeBahia, porExtenso } from "../lib/agenda";
 import { supabase } from "../lib/supabase";
 
-function Linha({ s, comData, aoRemover }) {
+function Linha({ s, comData, aoRemover, aoLink }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-lav py-3.5">
       <div className="w-16 flex-none text-lg font-bold">{s.hora}</div>
@@ -15,6 +15,7 @@ function Linha({ s, comData, aoRemover }) {
       {s.pago
         ? <span className="rounded-full bg-mint px-3 py-0.5 text-sm font-bold text-mint-ink">Pago</span>
         : <span className="rounded-full bg-sand px-3 py-0.5 text-sm font-bold text-sand-ink">Aguardando pagamento</span>}
+      {aoLink && <button type="button" onClick={aoLink} className="min-h-11 px-2 font-bold text-plum">{s.link ? "Trocar link" : "Adicionar link"}</button>}
       {aoRemover && <button type="button" onClick={aoRemover} className="min-h-11 px-2 font-bold text-plum">Desmarcar</button>}
     </div>
   );
@@ -29,7 +30,7 @@ export default function Agenda() {
 
   async function carregar() {
     const { data, error } = await supabase().from("sessoes")
-      .select("id, dia, hora, pago, cliente_nome, perfis(nome, email)")
+      .select("id, dia, hora, pago, link, cliente_nome, perfis(nome, email)")
       .eq("status", "marcada").gte("dia", hojeBahia()).order("dia").order("hora");
     if (error) return setFalha("Não foi possível carregar a agenda. Atualize a página.");
     setFalha("");
@@ -47,6 +48,17 @@ export default function Agenda() {
     if (!window.confirm(`Desmarcar ${s.cliente}?`)) return;
     const { error } = await supabase().from("sessoes").update({ status: "cancelada" }).eq("id", s.id);
     if (error) return setFalha("Não foi possível desmarcar. Tente de novo.");
+    carregar();
+  };
+
+  const editarLink = (s) => async () => {
+    const texto = window.prompt(`Cole o link do Google Meet da sessão de ${s.cliente} (deixe vazio para remover):`, s.link);
+    if (texto === null) return;
+    let link = texto.trim();
+    if (link && !link.startsWith("http")) link = `https://${link}`;
+    if (link && !link.startsWith("https://meet.google.com/")) return setFalha("O link precisa ser do Google Meet (meet.google.com/...).");
+    const { error } = await supabase().from("sessoes").update({ link }).eq("id", s.id);
+    if (error) return setFalha("Não foi possível salvar o link. Tente de novo.");
     carregar();
   };
 
@@ -112,13 +124,13 @@ export default function Agenda() {
         <h2 className="font-display text-2xl font-semibold">Atendimentos de hoje</h2>
         {hoje && <p className="text-soft">{porExtenso(hoje)}</p>}
         {deHoje.length === 0 && <p className="border-t border-lav pt-3.5 text-soft">Nenhum atendimento hoje.</p>}
-        {deHoje.map((s) => <Linha key={s.id} s={s} aoRemover={remover(s)} />)}
+        {deHoje.map((s) => <Linha key={s.id} s={s} aoRemover={remover(s)} aoLink={editarLink(s)} />)}
       </section>
 
       <section className="card flex flex-col gap-2 p-6">
         <h2 className="font-display text-2xl font-semibold">Próximas sessões</h2>
         {proximas.length === 0 && <p className="border-t border-lav pt-3.5 text-soft">Nenhuma sessão marcada.</p>}
-        {proximas.map((s) => <Linha key={s.id} s={s} comData aoRemover={remover(s)} />)}
+        {proximas.map((s) => <Linha key={s.id} s={s} comData aoRemover={remover(s)} aoLink={editarLink(s)} />)}
       </section>
     </>
   );

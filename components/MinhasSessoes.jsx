@@ -13,7 +13,7 @@ export default function MinhasSessoes() {
     const db = supabase();
     db.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return setErro(true);
-      const { data, error } = await db.from("sessoes").select("id, dia, hora, pago")
+      const { data, error } = await db.from("sessoes").select("id, dia, hora, pago, link")
         .eq("cliente_id", user.id).eq("status", "marcada").order("dia").order("hora");
       if (error) return setErro(true);
       setLista(data);
@@ -37,6 +37,9 @@ export default function MinhasSessoes() {
           </span>
           <p className="font-display text-3xl font-semibold leading-tight">{porExtenso(s.dia)}<br />às {s.hora}</p>
           <p className="text-[#e7daf3]">Terapia Holística e Integrativa · online</p>
+          {s.link
+            ? <a href={s.link} target="_blank" rel="noreferrer" className="btn bg-white text-ink">Entrar na sessão</a>
+            : <p className="text-sm text-[#e7daf3]">O botão para entrar na sessão aparece aqui quando o link for adicionado.</p>}
         </section>
       ))}
 
